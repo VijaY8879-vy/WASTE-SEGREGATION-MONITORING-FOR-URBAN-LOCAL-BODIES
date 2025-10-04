@@ -1,0 +1,73 @@
+#include <Servo.h>
+#include <CheapStepper.h>
+
+#define IR_SENSOR_PIN     5
+#define METAL_SENSOR_PIN  6
+#define BUZZER_PIN        12
+#define MOISTURE_PIN      A0
+
+Servo binServo;
+CheapStepper stepper(8, 9, 10, 11);
+
+void setup() {
+  Serial.begin(9600);
+
+  pinMode(IR_SENSOR_PIN, INPUT);
+  pinMode(METAL_SENSOR_PIN, INPUT);
+  pinMode(BUZZER_PIN, OUTPUT);
+
+  binServo.attach(7);
+  stepper.setRpm(15);
+
+  // Initial Servo position
+  binServo.write(70);
+  delay(1000);
+}
+void loop() {
+  int irDetected = digitalRead(IR_SENSOR_PIN);
+  if (irDetected == LOW) {  // Object detected
+    tone(BUZZER_PIN, 1000, 500);
+    Serial.println("Object Detected...");
+
+    delay(500);  // Wait for object to settle
+    // Step 1: Check for Metal
+    int isMetal = digitalRead(METAL_SENSOR_PIN);
+    if (isMetal == LOW) {
+      Serial.println("Metal Detected");
+      segregateWaste("Metal");
+      return;
+    }
+    // Step 2: Check for Moisture (Wet Waste)
+    int rawMoisture = analogRead(MOISTURE_PIN);
+    Serial.print("Moisture Value: ");
+    Serial.println(rawMoisture);
+
+    if (rawMoisture < 500) {
+      Serial.println("Wet Waste Detected");
+      segregateWaste("Wet");
+    } else {
+      Serial.println("Dry Waste Detected");
+      segregateWaste("Dry");
+    }
+    delay(1000);  // Delay before next detection
+  }
+}
+void segregateWaste(String type) {
+  if (type == "Metal") {
+    stepper.moveDegreesCW(0);  // Position 1
+  } else if (type == "Wet") {
+    stepper.moveDegreesCW(120);  // Position 2
+  } else if (type == "Dry") {
+    stepper.moveDegreesCW(240);  // Position 3
+  }
+  delay(500);
+  operateBin();
+  delay(500);
+  stepper.moveDegreesCCW(120); // Return to base
+}
+void operateBin() {
+  binServo.write(180);  // Open bin
+  delay(1000);
+  binServo.write(70);   // Close bin
+  delay(1000);
+}
